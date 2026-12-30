@@ -1,0 +1,56 @@
+# Kindle E-Ink Dashboard Configuration (KT6: 1072x1448)
+display:
+  width: 1072
+  height: 1448
+  refresh_seconds: 1800 # 30 minutes (controls trmnl.koplugin wake interval)
+
+location:
+  city: "New York"
+  latitude: 40.7128
+  longitude: -74.0060
+  timezone: "America/New_York"
+  temp_unit: "fahrenheit" # "fahrenheit" or "celsius"
+
+calendar:
+  max_events: 5
+  days_ahead: 2
+  # Set ICS_URL in GitHub Repository Secrets (comma-separated for multiple calendars)
+
+tasks:
+  max_items: 6
+  # Uses TODOIST_TOKEN secret if set, otherwise reads tasks.md from this repo
+
+markets:
+  tickers:
+    - symbol: "^GSPC"
+      label: "S&P 500"
+    - symbol: "AAPL"
+      label: "AAPL"
+    - symbol: "NVDA"
+      label: "NVDA"
+    - symbol: "BTC-USD"
+      label: "BTC"
+
+dev_homelab:
+  github_username: "" # Optional: override with GITHUB_USERNAME secret/var
+  # Set HOMELAB_URLS secret/var as comma-separated https://... endpoints to ping
+
+home_assistant:
+  # Set HA_URL and HA_TOKEN in GitHub Repository Secrets (requires external HTTPS)
+  entities:
+    - entity_id: "sensor.living_room_temperature"
+      label: "Living Room"
+    - entity_id: "binary_sensor.front_door"
+      label: "Front Door"
+
+news:
+  max_items: 4
+  feeds:
+    - name: "HN"
+      url: "https://hnrss.org/frontpage?count=5"
+    - name: "NPR"
+      url: "https://feeds.npr.org/1001/rss.xml"
+
+photos:
+  folder: "photos"
+  rotation: "hourly" # "hourly" or "daily"
