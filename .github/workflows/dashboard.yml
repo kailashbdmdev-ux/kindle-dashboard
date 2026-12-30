@@ -1,0 +1,95 @@
+name: Build & Deploy Kindle Dashboard
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Install Chromium for Playwright
+        run: playwright install chromium --with-deps
+
+      - name: Render dashboard PNG & /api/display
+        env:
+          ICS_URL: ${{ secrets.ICS_URL }}
+          TODOIST_TOKEN: ${{ secrets.TODOIST_TOKEN }}
+          HA_URL: ${{ secrets.HA_URL }}
+          HA_TOKEN: ${{ secrets.HA_TOKEN }}
+          HOMELAB_URLS: ${{ secrets.HOMELAB_URLS }}
+          GITHUB_USERNAME: ${{ vars.GITHUB_USERNAME }}
+          WEATHER_CITY: ${{ vars.WEATHER_CITY }}
+          WEATHER_LAT: ${{ vars.WEATHER_LAT }}
+          WEATHER_LON: ${{ vars.WEATHER_LON }}
+          DASHBOARD_TIMEZONE: ${{ vars.DASHBOARD_TIMEZONE }}
+          DASHBOARD_PATH_PREFIX: ${{ secrets.DASHBOARD_PATH_PREFIX }}
+          CUSTOM_PAGES_URL: ${{ vars.PAGES_BASE_URL }}
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+          if [ -n "$CUSTOM_PAGES_URL" ]; then
+            ROOT_URL="${CUSTOM_PAGES_URL%/}"
+          elif [ "$REPO" = "${OWNER}.github.io" ]; then
+            ROOT_URL="https://${OWNER}.github.io"
+          else
+            ROOT_URL="https://${OWNER}.github.io/${REPO}"
+          fi
+
+          SUBPATH="${DASHBOARD_PATH_PREFIX#/}"
+          SUBPATH="${SUBPATH%/}"
+          if [ -n "$SUBPATH" ]; then
+            OUT_DIR="dist/${SUBPATH}"
+            BASE_URL="${ROOT_URL}/${SUBPATH}"
+          else
+            OUT_DIR="dist"
+            BASE_URL="${ROOT_URL}"
+          fi
+
+          python src/main.py --out-dir "$OUT_DIR" --base-url "$BASE_URL"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
